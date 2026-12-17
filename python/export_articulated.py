@@ -200,11 +200,11 @@ def write_usd(asset, directory):
     stage.GetRootLayer().Save()
 
 
-def export(root, out, selected=None, formats=('sdf', 'urdf', 'usd')):
+def export(root, out, selected=None, formats=('sdf', 'urdf', 'usd'), *, inspection=False):
     out = Path(out).resolve()
     if out.exists():
         raise ValueError(f'output already exists: {out}')
-    entries = list(semantic_assets(root))
+    entries = list(semantic_assets(root, inspection=inspection))
     names = [name for _, name, _ in entries]
     if len(set(names)) != len(names):
         raise ValueError('duplicate asset names across packages')
@@ -273,8 +273,10 @@ def main():
     parser.add_argument('--out', required=True)
     parser.add_argument('--asset', action='append', help='select an asset; repeat for several')
     parser.add_argument('--formats', nargs='+', choices=['sdf', 'urdf', 'usd'], default=['sdf', 'urdf', 'usd'])
+    parser.add_argument('--inspection', action='store_true',
+                        help='include RMUC 2027 target and Dart sliders with illustrative Dart travel')
     args = parser.parse_args()
-    export(args.elements, args.out, args.asset, args.formats)
+    export(args.elements, args.out, args.asset, args.formats, inspection=args.inspection)
 
 
 if __name__ == '__main__':

@@ -97,7 +97,7 @@ def link_poses(graph, coordinates=None):
     return poses
 
 
-def extract_geometry(document, binary, binding, graph):
+def extract_geometry(document, binary, binding, graph, geometry_to_asset=None):
     own_graph, owners = topology(document, binding)
     if own_graph.keys() != graph.keys():
         raise ValueError('visual/collision joint IDs differ')
@@ -112,6 +112,8 @@ def extract_geometry(document, binary, binding, graph):
     for ni, pi, points, triangles, material in mesh_instances(document, binary):
         owner = owners[ni]
         inverse = np.linalg.inv(np.asarray(graph[owner]['rest']))
+        if geometry_to_asset is not None:
+            inverse = inverse @ geometry_to_asset
         points = points @ inverse[:3, :3].T + inverse[:3, 3]
         mat = document.get('materials', [])[material] if material is not None else {}
         color = mat.get('pbrMetallicRoughness', {}).get('baseColorFactor', [0.7, 0.7, 0.7, 1])
@@ -121,34 +123,123 @@ def extract_geometry(document, binary, binding, graph):
     return geometry
 
 
+def runtime_joints(document, motions):
+    """Resolve the simulator's named joints separately for each GLB."""
+    joints = []
+    for index, world, parent in scene_nodes(document):
+        node = document['nodes'][index]
+        meta = node.get('extras', {}).get('rm', {})
+        if 'axis' not in meta:
+            continue
+        motion = next((m for m in motions if m['id'] == meta['id']), None)
+        if (not motion or node['name'] != motion['id'] or meta['axis'] != motion['axis']
+                or meta['limits_m'] != motion['limits']
+                or not np.allclose(world[:3, 3], motion['pivot_m'], atol=1e-7, rtol=0)
+                or not np.allclose(world[:3, :3], np.eye(3))):
+            raise ValueError('runtime joint disagrees with binding')
+        joint = {'id': motion['id'], 'origin_node': parent, 'motion_node': index,
+                 'axis': motion['axis'], 'type': 'continuous'}
+        if motion['limits'] is not None:
+            joint.update(type='prismatic', limits=motion['limits'])
+        joints.append(joint)
+    if not motions or sorted(j['id'] for j in joints) != sorted(m['id'] for m in motions):
+        raise ValueError('missing or duplicate runtime joint')
+    return joints
+
+
+def outpost_frame(document, placements):
+    # Reviewed packages can carry the second occurrence in the first one's
+    # frame. Only undo that exact placement transform, never a fitted offset.
+    frames = [w for i, w, _ in scene_nodes(document)
+              if document['nodes'][i].get('name') == 'outpost/reviewed-0/runtime-0']
+    if not frames or (len(frames) == 1 and np.allclose(frames[0], np.eye(4))):
+        return np.eye(4)
+    if (len(frames) != 1 or len(placements) != 2 or not np.allclose(
+            placements[0] @ frames[0], placements[1], atol=2e-6, rtol=0)):
+        raise ValueError('unexpected reviewed outpost frame')
+    return np.linalg.inv(rigid(frames[0]))
+
+
 def load_asset(root, name, entry):
-    ref = entry['semantics']
-    sidepath = checked_file(root, ref['file'])
-    sidecar = json.loads(sidepath.read_text())
-    if sidecar.get('schema_version') != 1:
-        raise ValueError('unsupported semantic schema')
-    binding = sidecar['assets'][ref['asset']]
-    docs, geometry = {}, {}
-    for kind in ('visual', 'collision'):
-        record = binding['files'][kind]
-        path = checked_file(root, record['file'], record['sha256'])
-        if path != checked_file(root, entry[kind], entry.get(kind + '_sha256')):
-            raise ValueError('manifest and semantic file differ')
-        docs[kind] = read_glb(path)
+    placements = [placement(p) for p in entry.get('placements_in_source_arena_frame', [])]
+    if 'runtime_motions' in entry:
+        docs = {kind: read_glb(checked_file(root, entry[kind], entry[kind + '_sha256']))
+                for kind in ('visual', 'collision')}
+        binding = {'id': name, 'files': {}}
+        for kind, (doc, _) in docs.items():
+            motions = entry['runtime_motions']
+            joints = runtime_joints(doc, motions) if motions else []
+            if 'inspection_source' in entry:
+                from inspection_motion import supplement
+                extra, poses = supplement(doc, name, entry['inspection_source'])
+                joints.extend(extra)
+                if poses is not None:
+                    if placements and not np.allclose(placements, poses):
+                        raise ValueError('inconsistent inspection placements')
+                    placements = [rigid(p) for p in poses]
+            binding['files'][kind] = {'file': entry[kind], 'sha256': entry[kind + '_sha256'],
+                                      'joints': joints}
+        context = {'rmuc2027_bindings': entry['runtime_source']}
+        if name == 'outpost':
+            frame = outpost_frame(docs['visual'][0], placements)
+            if not np.allclose(frame, outpost_frame(docs['collision'][0], placements)):
+                raise ValueError('outpost visual and collision frames differ')
+            context['geometry_to_asset'] = frame.tolist()
+    else:
+        ref = entry['semantics']
+        sidepath = checked_file(root, ref['file'])
+        sidecar = json.loads(sidepath.read_text())
+        if sidecar.get('schema_version') != 1:
+            raise ValueError('unsupported semantic schema')
+        binding = sidecar['assets'][ref['asset']]
+        docs = {}
+        for kind in ('visual', 'collision'):
+            record = binding['files'][kind]
+            path = checked_file(root, record['file'], record['sha256'])
+            if path != checked_file(root, entry[kind], entry.get(kind + '_sha256')):
+                raise ValueError('manifest and semantic file differ')
+            docs[kind] = read_glb(path)
+        context = {k: v for k, v in sidecar.items() if k != 'assets'}
+    geometry = {}
     graph, _ = topology(docs['visual'][0], binding['files']['visual'])
     for kind in docs:
-        geometry[kind] = extract_geometry(*docs[kind], binding['files'][kind], graph)
+        geometry[kind] = extract_geometry(*docs[kind], binding['files'][kind], graph,
+                                         context.get('geometry_to_asset'))
+        for motion in entry.get('runtime_motions', []):
+            nodes = docs[kind][0]['nodes']
+            bodies = {nodes[g['node']]['name'] for g in geometry[kind] if g['link'] == motion['id']}
+            if not bodies or bodies != set(motion['bodies']):
+                raise ValueError(f'{name}/{kind}: moving meshes disagree with runtime binding')
     return {'name': name, 'graph': graph, 'geometry': geometry, 'documents': docs,
-            'semantics': sidecar['assets'][ref['asset']],
-            'semantic_context': {k: v for k, v in sidecar.items() if k != 'assets'},
-            'placements': [placement(p).tolist() for p in entry.get('placements_in_source_arena_frame', [])],
+            'semantics': binding,
+            'semantic_context': context,
+            'placements': [p.tolist() for p in placements],
             'source_entry': entry, 'source_directory': str(Path(root).resolve())}
 
 
-def semantic_assets(root):
+def semantic_assets(root, inspection=False):
     """Load semantic assets, including the reference equipment subpackage."""
     root = Path(root)
     manifest = json.loads((root / 'manifest.json').read_text())
+    if 'rmuc2027_bindings' in manifest:
+        ref = manifest['rmuc2027_bindings']
+        runtime = json.loads(checked_file(root, ref['file'], ref['sha256']).read_text())
+        equipment = json.loads(checked_file(root, 'equipment/manifest.json').read_text())
+        if (runtime['schema_version'] != 2 or runtime['source_sha256'] != manifest['source_sha256']
+                or equipment['source_sha256'] != manifest['source_sha256']):
+            raise ValueError('incompatible RMUC 2027 bindings')
+        if inspection:
+            yield root, 'dart-station', dict(manifest['assets']['arena-static'], runtime_motions=[],
+                                             runtime_source=ref, inspection_source=runtime['source_sha256'])
+        for name in ('outpost', 'base', 'rune'):
+            motions = runtime.get(name + '_motion')
+            if motions:
+                package, directory = (equipment, root / 'equipment') if name == 'base' else (manifest, root)
+                entry = dict(package['assets'][name], runtime_motions=motions, runtime_source=ref)
+                if inspection and name == 'base':
+                    entry['inspection_source'] = runtime['source_sha256']
+                yield directory, name, entry
+        return
     articulation = manifest.get('articulation', {})
     if articulation.get('file'):
         checked_file(root, articulation['file'], articulation.get('sha256'))

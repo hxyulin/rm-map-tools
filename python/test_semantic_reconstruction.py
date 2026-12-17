@@ -24,6 +24,25 @@ class ReconstructionTests(unittest.TestCase):
         _, counts = np.unique(edges, axis=0, return_counts=True)
         np.testing.assert_array_equal(counts, 2)
 
+    def test_visual_only_donor_primitive(self):
+        doc, binary = fixture()
+        doc['meshes'][0]['primitives'] *= 2
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            write_glb(root/'donor.glb', doc, binary)
+            source = {'file': 'donor.glb', 'sha256': digest(root/'donor.glb'),
+                      'select': {'name': 'plate'}, 'primitive': 1}
+            spec = {'geometry_additions': [{'type': 'copy_mesh', 'source': source,
+                    'name': 'bars', 'parent': {'name': 'plate'}, 'visual_only': True,
+                    'metadata': {'layer': 'reconstruction'}, 'evidence': ['bar pair']}]}
+            out, _, _ = add_reconstruction(doc, binary, spec, root)
+            self.assertEqual(len(out['meshes'][-1]['primitives']), 1)
+            self.assertEqual(add_reconstruction(doc, binary, spec, root, collision=True),
+                             (doc, binary, spec))
+            source['primitive'] = 2
+            with self.assertRaisesRegex(ValueError, 'donor primitive'):
+                add_reconstruction(doc, binary, spec, root)
+
     def test_donor_instances_preserve_original_mesh_and_are_labelled(self):
         doc, binary = fixture()
         with tempfile.TemporaryDirectory() as directory:

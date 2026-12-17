@@ -91,7 +91,22 @@ def verify(source, reference):
                 rel = [np.linalg.inv(w[rotor]) @ w[fasteners] for w in worlds]
                 np.testing.assert_allclose(*rel, atol=1e-12)
                 assert not np.allclose(worlds[0][fasteners], worlds[1][fasteners])
-                report['motion_checks']['outpost'] = {'carrier_fastener_triangles': 1168, 'fasteners_follow_rotor': True}
+                bars = {ids[f'outpost.rotor.armor.{i}.bars'] for i in range(3)}
+                assert not any(n['id'].endswith('.bars') for n in binding['collision']['nodes'])
+                for i in range(3):
+                    plate = ids[f'outpost.rotor.armor.{i}']
+                    pair = ids[f'outpost.rotor.armor.{i}.bars']
+                    assert pair in doc['nodes'][plate]['children']
+                    np.testing.assert_allclose(*[np.linalg.inv(w[rotor]) @ w[pair] for w in worlds], atol=1e-12)
+                for node, _, xyz, triangles, material in mesh_instances(doc, binary):
+                    if node in bars:
+                        color = doc['materials'][material]['pbrMetallicRoughness']['baseColorFactor']
+                        assert color[0] > .95 and max(color[1:3]) < .01
+                        assert len(triangles) == 220
+                        bars.remove(node)
+                assert not bars
+                report['motion_checks']['outpost'] = {'carrier_fastener_triangles': 1168, 'fasteners_follow_rotor': True,
+                                                        'visual_bar_pairs': 3}
             if name == 'dart-station':
                 moved = apply_pose(doc, joints, {joints[0]['id']: joints[0]['limits'][0]})
                 gate = next(n['node'] for n in entry['nodes'] if n['id'] == 'dart-station.gate')

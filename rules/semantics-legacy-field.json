@@ -188,6 +188,164 @@
             "Exact triangle ordinals are pinned to the input GLB hash. No geometry or collision triangles are removed."
           ]
         }
+      ],
+      "geometry_additions": [
+        {
+          "type": "copy_mesh",
+          "visual_only": true,
+          "name": "rotor/armor_0/bars",
+          "parent": {
+            "name": "rotor/armor_0"
+          },
+          "source": {
+            "file": "outpost.glb",
+            "sha256": "07946cd6f51a9f9b3778927e1b9b8c9d0c20e6989ba03ae2966d16300eb4f795",
+            "select": {
+              "name": "rotor/armor_0"
+            },
+            "primitive": 2
+          },
+          "matrix": [
+            1.0,
+            0,
+            -0.0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0.0,
+            0,
+            1.0,
+            0,
+            -0.0002377641,
+            -7.72542e-05,
+            0.0,
+            1
+          ],
+          "metadata": {
+            "id": "outpost.rotor.armor.0.bars",
+            "module_id": "outpost.rotor.armor.0",
+            "layer": "reconstruction",
+            "roles": [
+              "led_surface"
+            ],
+            "led": {
+              "function": "armor_bar",
+              "channel": "outpost.rotor.armor.0.bars"
+            },
+            "color": {
+              "mode": "source_material"
+            }
+          },
+          "evidence": [
+            "Plate 0 primitive 2 contains both red diffusers. Plates 0 and 1 have coplanar black faces. Plate 2 lacks the red pair. Fit to the housing at 120 degree intervals and lift 0.25 mm along the outward normal."
+          ]
+        },
+        {
+          "type": "copy_mesh",
+          "visual_only": true,
+          "name": "rotor/armor_1/bars",
+          "parent": {
+            "name": "rotor/armor_1"
+          },
+          "source": {
+            "file": "outpost.glb",
+            "sha256": "07946cd6f51a9f9b3778927e1b9b8c9d0c20e6989ba03ae2966d16300eb4f795",
+            "select": {
+              "name": "rotor/armor_0"
+            },
+            "primitive": 2
+          },
+          "matrix": [
+            -0.5,
+            0,
+            -0.8660254038,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0.8660254038,
+            0,
+            -0.5,
+            0,
+            0.0001438821,
+            0.2060507458,
+            0.000249211,
+            1
+          ],
+          "metadata": {
+            "id": "outpost.rotor.armor.1.bars",
+            "module_id": "outpost.rotor.armor.1",
+            "layer": "reconstruction",
+            "roles": [
+              "led_surface"
+            ],
+            "led": {
+              "function": "armor_bar",
+              "channel": "outpost.rotor.armor.1.bars"
+            },
+            "color": {
+              "mode": "source_material"
+            }
+          },
+          "evidence": [
+            "Plate 0 primitive 2 contains both red diffusers. Plates 0 and 1 have coplanar black faces. Plate 2 lacks the red pair. Fit to the housing at 120 degree intervals and lift 0.25 mm along the outward normal."
+          ]
+        },
+        {
+          "type": "copy_mesh",
+          "visual_only": true,
+          "name": "rotor/armor_2/bars",
+          "parent": {
+            "name": "rotor/armor_2"
+          },
+          "source": {
+            "file": "outpost.glb",
+            "sha256": "07946cd6f51a9f9b3778927e1b9b8c9d0c20e6989ba03ae2966d16300eb4f795",
+            "select": {
+              "name": "rotor/armor_0"
+            },
+            "primitive": 2
+          },
+          "matrix": [
+            -0.5,
+            0,
+            0.8660254038,
+            0,
+            0,
+            1,
+            0,
+            0,
+            -0.8660254038,
+            0,
+            -0.5,
+            0,
+            0.0004138821,
+            0.1038027458,
+            -0.0007168648,
+            1
+          ],
+          "metadata": {
+            "id": "outpost.rotor.armor.2.bars",
+            "module_id": "outpost.rotor.armor.2",
+            "layer": "reconstruction",
+            "roles": [
+              "led_surface"
+            ],
+            "led": {
+              "function": "armor_bar",
+              "channel": "outpost.rotor.armor.2.bars"
+            },
+            "color": {
+              "mode": "source_material"
+            }
+          },
+          "evidence": [
+            "Plate 0 primitive 2 contains both red diffusers. Plates 0 and 1 have coplanar black faces. Plate 2 lacks the red pair. Fit to the housing at 120 degree intervals and lift 0.25 mm along the outward normal."
+          ]
+        }
       ]
     },
     "rune": {

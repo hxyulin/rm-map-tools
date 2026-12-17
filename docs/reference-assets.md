@@ -31,7 +31,12 @@ the moving groups. The check uses NumPy and SciPy. The recorded result is
 
 The rune center matrices remain unchanged under a quarter-turn while the arms
 and surrounding hubs move. The outpost's 1,168 fastener triangles retain their
-pose relative to the rotor. At full closure, the dart carriage's
+pose relative to the rotor. Each Outpost armor plate carries a visual copy of
+plate 0’s red bar pair, offset 0.25 mm outward. The source bars overlap dark
+faces on plates 0 and 1 and are absent on plate 2. The copies add 660 visual
+triangles and leave the collision GLB unchanged.
+
+At full closure, the dart carriage's
 lowest point is 205mm above the asset reference floor, at the pictured platform level. At full base opening,
 all three shield assemblies remain inside the base's convex XY footprint with
 at least 2.89mm clearance. The shield slide uses 170mm outward and

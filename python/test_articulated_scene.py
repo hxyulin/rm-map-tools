@@ -2,7 +2,7 @@
 import copy
 import unittest
 import numpy as np
-from articulated_scene import topology, extract_geometry, link_poses, placement
+from articulated_scene import topology, extract_geometry, link_poses, placement, runtime_joints, outpost_frame
 from export_semantics import apply_pose
 from gltf_scene import mesh_instances
 from test_gltf_scene import fixture
@@ -21,6 +21,27 @@ def rig():
 
 
 class ArticulatedSceneTests(unittest.TestCase):
+    def test_runtime_joint_metadata_and_placement_correction(self):
+        doc, binary = fixture()
+        doc['nodes'][0].pop('translation')
+        doc['nodes'][1].update(name='outpost/reviewed-0/runtime-0')
+        doc['nodes'][2] = {'translation': [0, 1, 0], 'children': [3]}
+        meta = {'id': 'spin', 'axis': [0, 1, 0], 'limits_m': None}
+        doc['nodes'].append({'name': 'spin', 'extras': {'rm': meta}, 'children': [4]})
+        doc['nodes'].append({'mesh': 0, 'translation': [0, 1, 0]})
+        motion = {'id': 'spin', 'axis': [0, 1, 0], 'pivot_m': [0, 1, 0], 'limits': None}
+        binding = {'joints': runtime_joints(doc, [motion])}
+        graph, _ = topology(doc, binding)
+        self.assertEqual(graph['spin']['joint']['type'], 'continuous')
+        frame = outpost_frame(doc, [np.eye(4), placement({'translation_m': [0, 2, 0]})])
+        fixed, rotor = extract_geometry(doc, binary, binding, graph, frame)
+        np.testing.assert_allclose(fixed['points'][0], [1, 0, 0])
+        np.testing.assert_allclose(rotor['points'][0], [1, -1, 0])
+        with self.assertRaisesRegex(ValueError, 'frame'):
+            outpost_frame(doc, [np.eye(4), np.eye(4)])
+        with self.assertRaisesRegex(ValueError, 'disagrees'):
+            runtime_joints(doc, [dict(motion, pivot_m=[1, 1, 0])])
+
     def test_serial_transformed_pivots_match_source_pose(self):
         doc, binary, binding = rig()
         graph, _ = topology(doc, binding)

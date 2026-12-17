@@ -337,7 +337,8 @@ def annotate_package(root, rules, rules_hash, geometry_source_root=None):
             from semantic_geometry import split_geometry
             document, binary, resolved_spec = split_geometry(document, binary, spec)
             from semantic_reconstruction import add_reconstruction
-            document, binary, resolved_spec = add_reconstruction(document, binary, resolved_spec, geometry_source_root or root)
+            document, binary, resolved_spec = add_reconstruction(document, binary, resolved_spec, geometry_source_root or root,
+                                                                  collision=kind == 'collision')
             document, bindings = transform_asset(document, resolved_spec, original_hash, kind == 'collision')
             write_glb(path, document, binary)
             entry[kind + '_sha256'] = digest(path)

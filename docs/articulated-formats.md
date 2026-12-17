@@ -11,6 +11,14 @@ It does not re-tessellate the CAD or invent a second set of joint definitions.
 OPENBLAS_NUM_THREADS=1 ocpenv/bin/python python/export_articulated.py \
   ../assets/rm2026-reference --out out/articulated-models
 
+# Read a bound RMUC 2027 simulator package
+ocpenv/bin/python python/export_articulated.py \
+  ../rm-simulator/field-2027 --out out/joints-2027
+
+# Add the target carriage, Dart door and launch platform for inspection
+ocpenv/bin/python python/export_articulated.py \
+  ../rm-simulator/field-2027 --inspection --out out/inspection-2027
+
 # Select equipment or formats
 ocpenv/bin/python python/export_articulated.py \
   ../assets/rm2026-reference --asset base --asset dart-station \
@@ -69,7 +77,25 @@ motion planning. SDF/USD engine defaults must not be treated as measured mass.
 The root link is a model anchor; the simulator chooses how to attach the model
 to its world.
 
-The reference package exports eight moving joints: two Rune rotors, one Outpost
+The bound RMUC 2027 package exports six moving joints. The Outpost and both
+Rune banks spin continuously. Three Base shields slide up to 0.25 m, an
+illustrative runtime limit. The exporter checks the moving mesh names against
+the bindings in both GLBs. For reviewed Outposts stored in the other arena
+placement, it removes that placement from the geometry before rebasing to the
+rotor. The transform appears in `semantic_context.geometry_to_asset`.
+
+With `--inspection`, the reviewed October 2026 package exports nine joints.
+The additional three use [source motion rules](../rules/source-motion-rmuc2027.json).
+The Base target and guiding light move together over ±280 mm. The exporter
+extracts one Dart station from the static arena and retains both placements.
+Its door starts open and slides down about 1.158 m to the inferred closed
+position. The platform and casters extend up to 1 m for inspection.
+The Dart ranges become numeric joint limits in these files so viewers can
+exercise the motion. Both carry `inspection_only: true` in the joint metadata.
+Neither range represents measured actuator stops. The Technology Core has
+no verified motion partition in these rules. The simulator package stays unchanged.
+
+The 2026 reference package exports eight moving joints: two Rune rotors, one Outpost
 rotor, three Base shields, one Base rail target, and one Dart window. Travel
 constants and their sources remain in the original evidence. The Technology
 Core's six `frames_only` axes export as fixed reference frames; their unverified

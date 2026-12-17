@@ -2,12 +2,12 @@
   "schema_version": 1,
   "directory": "../assets/rm2026-reference",
   "purpose": "rm-map-tools semantic reference; requires a sidecar-aware consumer for motion",
-  "manifest_sha256": "59b8aa33e3af938b68da4150f7ba1f7ca29eea1476abf315afd8e3e8294c8157",
-  "equipment_manifest_sha256": "3eee68bf809d2a6e2fab6605e6d6780168601f33a37af926f094f8e9b4ea1443",
+  "manifest_sha256": "916708ad08c1042d1e503cfd4f63633fbb22acb2bee313de55b43c8d2d15924a",
+  "equipment_manifest_sha256": "a4793af69c802f7bf41c8754565bc537ac75ed10216cf3f24d752be75360a3d6",
   "inputs": {
     "field": {
       "rules": "rules/semantics-legacy-field.json",
-      "rules_sha256": "bc101a393e2dee3d24b50d3f74ea6ff8c44da140e3fc7b7f5bfd7035c98292c1",
+      "rules_sha256": "47eeb7467250abc06fac5a90da1020077f91355adaab11acc33fe9cf252a907c",
       "source_manifest_sha256": "91e3a8160550c4839aa13acd82d14e1ed7c9f4b86d303195058a678dca13efa6"
     },
     "equipment": {
@@ -18,7 +18,7 @@
   },
   "assets": {
     "field/outpost": {
-      "visual_sha256": "f49d077bdac0bd2725dc15212de7a501d34150e12c13b35e476ed70e282637b3",
+      "visual_sha256": "09dde91802f1ca278145d2f7ef2dd932997d5060c16df36f122f5d55dd431dc1",
       "joints": [
         "outpost.spin"
       ],

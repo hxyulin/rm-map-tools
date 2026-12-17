@@ -38,7 +38,7 @@ def tapered_prism(profile):
     return xyz, np.repeat(normals, 3, axis=0), np.arange(len(xyz)).reshape(-1, 3)
 
 
-def add_reconstruction(document, binary, spec, source_root):
+def add_reconstruction(document, binary, spec, source_root, *, collision=False):
     """Append authored solids or pinned donor meshes; selectors use input nodes.
 
     copy_mesh matrices map donor mesh-local coordinates into the selected
@@ -73,6 +73,8 @@ def add_reconstruction(document, binary, spec, source_root):
         return result
 
     for addition in additions:
+        if collision and addition.get("visual_only"):
+            continue
         if not addition.get('evidence') or addition['metadata'].get('layer') != 'reconstruction':
             raise ValueError('reconstruction requires evidence and its own layer')
         if addition['name'] in {n.get('name') for n in doc['nodes']}:
@@ -92,7 +94,7 @@ def add_reconstruction(document, binary, spec, source_root):
             path = safe_path(Path(source_root), source['file'])
             if digest(path) != source['sha256']:
                 raise ValueError('reconstruction donor checksum mismatch')
-            key = (source['file'], source['sha256'], str(source['select']))
+            key = (source['file'], source['sha256'], str(source['select']), source.get('primitive'))
             if key not in cache:
                 donor, data = read_glb(path)
                 ni = resolve(donor, source['select'])
@@ -101,7 +103,13 @@ def add_reconstruction(document, binary, spec, source_root):
                     raise ValueError('reconstruction donor must be rigid and untextured')
                 mesh = donor['meshes'][node['mesh']]
                 materials, primitives = {}, []
-                for p in mesh['primitives']:
+                selected = mesh['primitives']
+                if 'primitive' in source:
+                    index = source['primitive']
+                    if type(index) is not int or not 0 <= index < len(selected):
+                        raise ValueError('invalid donor primitive')
+                    selected = [selected[index]]
+                for p in selected:
                     if p.get('mode', 4) != 4 or 'targets' in p or set(p['attributes']) - {'POSITION', 'NORMAL'}:
                         raise ValueError('unsupported reconstruction donor primitive')
                     old = p.get('material')
